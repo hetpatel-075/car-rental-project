@@ -1,2 +1,29 @@
-sessions/*
+
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+
+# PHP sessions
+sessions/
+**/sessions/
+
+# Dependencies
+/vendor/
+node_modules/
+
+# Logs
+*.log
+error_log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.bak
