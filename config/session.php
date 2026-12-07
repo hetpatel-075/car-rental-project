@@ -1,13 +1,11 @@
+
 <?php
 
 require_once __DIR__ . "/db.php";
 
-
 /*
 |--------------------------------------------------------------------------
 | DATABASE SESSION HANDLER
-|--------------------------------------------------------------------------
-| Stores PHP sessions in the MySQL/TiDB database.
 |--------------------------------------------------------------------------
 */
 
@@ -32,35 +30,36 @@ class DatabaseSessionHandler implements SessionHandlerInterface
 
     public function read(string $id): string|false
     {
+        $expiry = time() - (int)ini_get('session.gc_maxlifetime');
+
         $stmt = mysqli_prepare(
             $this->conn,
             "SELECT session_data
              FROM app_sessions
              WHERE session_id = ?
+             AND last_activity >= ?
              LIMIT 1"
         );
 
         if (!$stmt) {
+            error_log("Session read prepare failed: " . mysqli_error($this->conn));
             return false;
         }
 
-        mysqli_stmt_bind_param($stmt, "s", $id);
+        mysqli_stmt_bind_param($stmt, "si", $id, $expiry);
 
         if (!mysqli_stmt_execute($stmt)) {
             mysqli_stmt_close($stmt);
             return false;
         }
 
-        mysqli_stmt_bind_result($stmt, $sessionData);
+        mysqli_stmt_bind_result($stmt, $data);
 
-        if (mysqli_stmt_fetch($stmt)) {
-            mysqli_stmt_close($stmt);
-            return $sessionData;
-        }
+        $found = mysqli_stmt_fetch($stmt);
 
         mysqli_stmt_close($stmt);
 
-        return "";
+        return $found ? $data : "";
     }
 
     public function write(string $id, string $data): bool
@@ -78,18 +77,17 @@ class DatabaseSessionHandler implements SessionHandlerInterface
         );
 
         if (!$stmt) {
+            error_log("Session write prepare failed: " . mysqli_error($this->conn));
             return false;
         }
 
-        mysqli_stmt_bind_param(
-            $stmt,
-            "ssi",
-            $id,
-            $data,
-            $time
-        );
+        mysqli_stmt_bind_param($stmt, "ssi", $id, $data, $time);
 
         $success = mysqli_stmt_execute($stmt);
+
+        if (!$success) {
+            error_log("Session write failed: " . mysqli_stmt_error($stmt));
+        }
 
         mysqli_stmt_close($stmt);
 
@@ -100,8 +98,7 @@ class DatabaseSessionHandler implements SessionHandlerInterface
     {
         $stmt = mysqli_prepare(
             $this->conn,
-            "DELETE FROM app_sessions
-             WHERE session_id = ?"
+            "DELETE FROM app_sessions WHERE session_id = ?"
         );
 
         if (!$stmt) {
@@ -119,33 +116,27 @@ class DatabaseSessionHandler implements SessionHandlerInterface
 
     public function gc(int $max_lifetime): int|false
     {
-        $expire = time() - $max_lifetime;
+        $expiry = time() - $max_lifetime;
 
         $stmt = mysqli_prepare(
             $this->conn,
-            "DELETE FROM app_sessions
-             WHERE last_activity < ?"
+            "DELETE FROM app_sessions WHERE last_activity < ?"
         );
 
         if (!$stmt) {
             return false;
         }
 
-        mysqli_stmt_bind_param($stmt, "i", $expire);
+        mysqli_stmt_bind_param($stmt, "i", $expiry);
 
-        if (!mysqli_stmt_execute($stmt)) {
-            mysqli_stmt_close($stmt);
-            return false;
-        }
-
-        $deleted = mysqli_stmt_affected_rows($stmt);
+        $success = mysqli_stmt_execute($stmt);
+        $deleted = $success ? mysqli_stmt_affected_rows($stmt) : false;
 
         mysqli_stmt_close($stmt);
 
         return $deleted;
     }
 }
-
 
 /*
 |--------------------------------------------------------------------------
@@ -155,41 +146,29 @@ class DatabaseSessionHandler implements SessionHandlerInterface
 
 if (session_status() === PHP_SESSION_NONE) {
 
-    /*
-    | Use the same session name across the entire website.
-    */
-    session_name("CAR_RENTAL_SESSION");
+    // Use a different name for admin and client sessions.
+    $sessionName = defined('APP_SESSION_NAME')
+        ? APP_SESSION_NAME
+        : 'CAR_RENTAL_SESSION';
 
+    session_name($sessionName);
 
-    /*
-    | Register database session handler.
-    */
     $handler = new DatabaseSessionHandler($conn);
 
-    session_set_save_handler(
-        $handler,
-        true
-    );
+    if (!session_set_save_handler($handler, true)) {
+        error_log("Unable to register database session handler.");
+        die("Session configuration failed.");
+    }
 
-
-    /*
-    | Detect HTTPS.
-    | Vercel normally uses HTTPS.
-    */
-    $isHttps = (
+    // Detect HTTPS
+    $isHttps =
         (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         ||
         (
-            !empty($_SERVER['HTTP_X_FORWARDED_PROTO'])
-            &&
+            !empty($_SERVER['HTTP_X_FORWARDED_PROTO']) &&
             strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https'
-        )
-    );
+        );
 
-
-    /*
-    | Configure session cookie.
-    */
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',
@@ -198,9 +177,10 @@ if (session_status() === PHP_SESSION_NONE) {
         'samesite' => 'Lax'
     ]);
 
-
-    /*
-    | Start PHP session.
-    */
-    session_start();
+    if (!session_start()) {
+        error_log("Unable to start database session.");
+        die("Unable to start session.");
+    }
 }
+
+?>

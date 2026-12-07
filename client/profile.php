@@ -1,4 +1,6 @@
+
 <?php
+
 require_once __DIR__ . "/../config/session.php";
 
 if (!isset($_SESSION['user_id'])) {
@@ -6,13 +8,34 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 
-$sql = "SELECT * FROM users WHERE user_id = $user_id";
-$result = mysqli_query($conn, $sql);
+// Fetch user profile using prepared statement
+$sql = "SELECT * FROM users WHERE user_id = ?";
+
+$stmt = mysqli_prepare($conn, $sql);
+
+if (!$stmt) {
+    die("Database query failed.");
+}
+
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+
+$result = mysqli_stmt_get_result($stmt);
 
 $user = mysqli_fetch_assoc($result);
+
+mysqli_stmt_close($stmt);
+
+// If user record does not exist
+if (!$user) {
+    header("Location: ../login.php");
+    exit();
+}
+
 ?>
+
 
 <!DOCTYPE html>
 <html>

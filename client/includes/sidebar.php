@@ -1,3 +1,4 @@
+
 <?php
 
 require_once __DIR__ . "/../../config/session.php";
@@ -6,6 +7,9 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: ../../login.php");
     exit();
 }
+
+$current_page = basename($_SERVER['PHP_SELF']);
+
 ?>
 
 <div class="sidebar">
@@ -14,11 +18,13 @@ if (!isset($_SESSION['user_id'])) {
         🚗 CarRental
     </div>
 
-    <a href="dashboard.php">
+    <a href="dashboard.php"
+       class="<?php echo $current_page == 'dashboard.php' ? 'active' : ''; ?>">
         🏠 Dashboard
     </a>
 
-    <a href="profile.php">
+    <a href="profile.php"
+       class="<?php echo $current_page == 'profile.php' ? 'active' : ''; ?>">
         👤 My Profile
     </a>
 
@@ -30,11 +36,13 @@ if (!isset($_SESSION['user_id'])) {
         📅 My Bookings
     </a>
 
-    <a href="history.php">
+    <a href="history.php"
+       class="<?php echo $current_page == 'history.php' ? 'active' : ''; ?>">
         🕘 Booking History
     </a>
 
-    <a href="settings.php">
+    <a href="settings.php"
+       class="<?php echo $current_page == 'settings.php' ? 'active' : ''; ?>">
         ⚙️ Settings
     </a>
 

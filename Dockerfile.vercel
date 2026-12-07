@@ -1,11 +1,25 @@
-FROM dunglas/frankenphp:1-php8.4-alpine
 
+# Use Debian-based FrankenPHP with PHP 8.4
+FROM dunglas/frankenphp:1-php8.4
+
+# Application directory
 WORKDIR /app
 
-RUN install-php-extensions mysqli
+# Install system CA certificates and PHP extensions
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && update-ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && install-php-extensions mysqli
 
+# Configure system certificate locations
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+
+# Copy project files
 COPY . /app
 
+# Copy Caddy configuration
 COPY Caddyfile /etc/caddy/Caddyfile
 
+# Start FrankenPHP
 CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

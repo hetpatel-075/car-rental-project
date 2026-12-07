@@ -1,4 +1,6 @@
+
 <?php
+
 require_once __DIR__ . "/../config/session.php";
 
 if (!isset($_SESSION['user_id'])) {
@@ -6,52 +8,87 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 
 $message = "";
 
-/* Update profile */
+// Update profile
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $name = trim($_POST['name']);
-    $phone = trim($_POST['phone']);
+    $name = trim($_POST['name'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
 
     if ($name == "" || $phone == "") {
+
         $message = "Please fill all fields.";
-    }
-    else if (!preg_match("/^[0-9]{10}$/", $phone)) {
+
+    } elseif (!preg_match("/^[0-9]{10}$/", $phone)) {
+
         $message = "Phone number must contain exactly 10 digits.";
-    }
-    else {
+
+    } else {
 
         $sql = "UPDATE users
-                SET name = '$name',
-                    phone = '$phone'
-                WHERE user_id = $user_id";
+                SET name = ?, phone = ?
+                WHERE user_id = ?";
 
-        if (mysqli_query($conn, $sql)) {
+        $stmt = mysqli_prepare($conn, $sql);
 
-    $_SESSION['user_name'] = $name;
+        if ($stmt) {
 
-    header("Location: profile.php");
-    exit();
+            mysqli_stmt_bind_param($stmt, "ssi", $name, $phone, $user_id);
 
-} else {
+            if (mysqli_stmt_execute($stmt)) {
 
-    $message = "Profile update failed.";
+                $_SESSION['user_name'] = $name;
 
-}
+                mysqli_stmt_close($stmt);
+
+                header("Location: profile.php");
+                exit();
+
+            } else {
+
+                $message = "Profile update failed.";
+
+            }
+
+            mysqli_stmt_close($stmt);
+
+        } else {
+
+            $message = "Database error. Please try again.";
+
+        }
     }
 }
 
-/* Get current user details */
 
-$sql = "SELECT * FROM users WHERE user_id = $user_id";
-$result = mysqli_query($conn, $sql);
+// Get current user details
+$sql = "SELECT * FROM users WHERE user_id = ?";
+
+$stmt = mysqli_prepare($conn, $sql);
+
+if (!$stmt) {
+    die("Database query failed.");
+}
+
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+
+$result = mysqli_stmt_get_result($stmt);
 
 $user = mysqli_fetch_assoc($result);
 
+mysqli_stmt_close($stmt);
+
+if (!$user) {
+    header("Location: ../login.php");
+    exit();
+}
+
 ?>
+
 
 <!DOCTYPE html>
 <html>

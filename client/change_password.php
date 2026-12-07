@@ -1,4 +1,6 @@
+
 <?php
+
 require_once __DIR__ . "/../config/session.php";
 
 if (!isset($_SESSION['user_id'])) {
@@ -6,67 +8,98 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
-$user_id = $_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 
 $message = "";
 $message_type = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $current_password = $_POST['current_password'];
-    $new_password = $_POST['new_password'];
-    $confirm_password = $_POST['confirm_password'];
+    $current_password = $_POST['current_password'] ?? '';
+    $new_password = $_POST['new_password'] ?? '';
+    $confirm_password = $_POST['confirm_password'] ?? '';
 
     // Get current password from database
-    $sql = "SELECT password FROM users WHERE user_id = $user_id";
-    $result = mysqli_query($conn, $sql);
-    $user = mysqli_fetch_assoc($result);
+    $sql = "SELECT password FROM users WHERE user_id = ?";
 
-    // Check current password
-    if (!password_verify($current_password, $user['password'])) {
+    $stmt = mysqli_prepare($conn, $sql);
 
-        $message = "Current password is incorrect.";
+    if (!$stmt) {
+        $message = "Database error. Please try again.";
         $message_type = "error";
+    } else {
 
-    } 
-    elseif ($new_password != $confirm_password) {
+        mysqli_stmt_bind_param($stmt, "i", $user_id);
+        mysqli_stmt_execute($stmt);
 
-        $message = "New passwords do not match.";
-        $message_type = "error";
+        $result = mysqli_stmt_get_result($stmt);
+        $user = mysqli_fetch_assoc($result);
 
-    } 
-    elseif (strlen($new_password) < 6) {
+        mysqli_stmt_close($stmt);
 
-        $message = "New password must be at least 6 characters.";
-        $message_type = "error";
+        if (!$user || !password_verify($current_password, $user['password'])) {
 
-    } 
-    else {
+            $message = "Current password is incorrect.";
+            $message_type = "error";
 
-        // Create secure password hash
-        $hashed_password = password_hash(
-            $new_password,
-            PASSWORD_DEFAULT
-        );
+        } elseif ($new_password !== $confirm_password) {
 
-        // Update password
-        $update_sql = "UPDATE users 
-                       SET password = '$hashed_password'
-                       WHERE user_id = $user_id";
+            $message = "New passwords do not match.";
+            $message_type = "error";
 
-        if (mysqli_query($conn, $update_sql)) {
+        } elseif (strlen($new_password) < 6) {
 
-            $message = "Password changed successfully!";
-            $message_type = "success";
+            $message = "New password must be at least 6 characters.";
+            $message_type = "error";
 
         } else {
 
-            $message = "Password change failed.";
-            $message_type = "error";
+            // Hash new password
+            $hashed_password = password_hash(
+                $new_password,
+                PASSWORD_DEFAULT
+            );
+
+            // Update password securely
+            $update_sql = "UPDATE users SET password = ? WHERE user_id = ?";
+
+            $update_stmt = mysqli_prepare($conn, $update_sql);
+
+            if ($update_stmt) {
+
+                mysqli_stmt_bind_param(
+                    $update_stmt,
+                    "si",
+                    $hashed_password,
+                    $user_id
+                );
+
+                if (mysqli_stmt_execute($update_stmt)) {
+
+                    $message = "Password changed successfully!";
+                    $message_type = "success";
+
+                } else {
+
+                    $message = "Password change failed.";
+                    $message_type = "error";
+
+                }
+
+                mysqli_stmt_close($update_stmt);
+
+            } else {
+
+                $message = "Database error. Please try again.";
+                $message_type = "error";
+
+            }
         }
     }
 }
+
 ?>
+
 
 <!DOCTYPE html>
 <html>

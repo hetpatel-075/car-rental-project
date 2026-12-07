@@ -1,3 +1,4 @@
+
 <?php
 
 require_once __DIR__ . "/../config/session.php";
@@ -7,62 +8,90 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
-$user_id = $_SESSION['user_id'];
-$user_name = $_SESSION['user_name'];
+$user_id = (int) $_SESSION['user_id'];
+$user_name = $_SESSION['user_name'] ?? 'User';
 
-/* Total bookings */
+// Default values
+$total_bookings = 0;
+$active_bookings = 0;
+$completed_bookings = 0;
+$total_amount = 0;
+$result_recent = false;
 
-$sql_total = "SELECT COUNT(*) AS total 
-              FROM bookings 
-              WHERE user_id = $user_id";
+// Total bookings
+$sql_total = "SELECT COUNT(*) AS total
+              FROM bookings
+              WHERE user_id = ?";
 
-$result_total = mysqli_query($conn, $sql_total);
-$total_bookings = mysqli_fetch_assoc($result_total)['total'];
+$stmt = mysqli_prepare($conn, $sql_total);
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
+
+if ($result) {
+    $data = mysqli_fetch_assoc($result);
+    $total_bookings = $data['total'] ?? 0;
+}
+mysqli_stmt_close($stmt);
 
 
-/* Active bookings */
-
-$sql_active = "SELECT COUNT(*) AS active 
-               FROM bookings 
-               WHERE user_id = $user_id
+// Active bookings
+$sql_active = "SELECT COUNT(*) AS active
+               FROM bookings
+               WHERE user_id = ?
                AND booking_status != 'Cancelled'
                AND return_date >= CURDATE()";
 
-$result_active = mysqli_query($conn, $sql_active);
-$active_bookings = mysqli_fetch_assoc($result_active)['active'];
+$stmt = mysqli_prepare($conn, $sql_active);
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
+
+if ($result) {
+    $data = mysqli_fetch_assoc($result);
+    $active_bookings = $data['active'] ?? 0;
+}
+mysqli_stmt_close($stmt);
 
 
-/* Completed bookings */
-
-$sql_completed = "SELECT COUNT(*) AS completed 
-                  FROM bookings 
-                  WHERE user_id = $user_id
+// Completed bookings
+$sql_completed = "SELECT COUNT(*) AS completed
+                  FROM bookings
+                  WHERE user_id = ?
                   AND return_date < CURDATE()
                   AND booking_status != 'Cancelled'";
 
-$result_completed = mysqli_query($conn, $sql_completed);
-$completed_bookings = mysqli_fetch_assoc($result_completed)['completed'];
+$stmt = mysqli_prepare($conn, $sql_completed);
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
+
+if ($result) {
+    $data = mysqli_fetch_assoc($result);
+    $completed_bookings = $data['completed'] ?? 0;
+}
+mysqli_stmt_close($stmt);
 
 
-/* Total booking amount */
-
-$sql_amount = "SELECT SUM(total_amount) AS amount 
-               FROM bookings 
-               WHERE user_id = $user_id
+// Total booking amount
+$sql_amount = "SELECT SUM(total_amount) AS amount
+               FROM bookings
+               WHERE user_id = ?
                AND booking_status != 'Cancelled'";
 
-$result_amount = mysqli_query($conn, $sql_amount);
-$amount_data = mysqli_fetch_assoc($result_amount);
+$stmt = mysqli_prepare($conn, $sql_amount);
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
 
-$total_amount = $amount_data['amount'];
-
-if ($total_amount == NULL) {
-    $total_amount = 0;
+if ($result) {
+    $data = mysqli_fetch_assoc($result);
+    $total_amount = $data['amount'] ?? 0;
 }
+mysqli_stmt_close($stmt);
 
 
-/* Recent bookings */
-
+// Recent bookings
 $sql_recent = "SELECT
                     bookings.*,
                     cars.car_name,
@@ -71,11 +100,14 @@ $sql_recent = "SELECT
                FROM bookings
                INNER JOIN cars
                ON bookings.car_id = cars.car_id
-               WHERE bookings.user_id = $user_id
+               WHERE bookings.user_id = ?
                ORDER BY bookings.created_at DESC
                LIMIT 5";
 
-$result_recent = mysqli_query($conn, $sql_recent);
+$stmt = mysqli_prepare($conn, $sql_recent);
+mysqli_stmt_bind_param($stmt, "i", $user_id);
+mysqli_stmt_execute($stmt);
+$result_recent = mysqli_stmt_get_result($stmt);
 
 ?>
 

@@ -1,4 +1,6 @@
+
 <?php
+
 require_once __DIR__ . "/../config/session.php";
 
 if (!isset($_SESSION['user_id'])) {
@@ -6,12 +8,27 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
+// Default settings
+$notifications = $_SESSION['notifications'] ?? "ON";
+$dark_mode = $_SESSION['dark_mode'] ?? "OFF";
+
 $message = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $message = "Settings saved successfully!";
+
+    $notifications = isset($_POST['notifications']) ? "ON" : "OFF";
+    $dark_mode = isset($_POST['dark_mode']) ? "ON" : "OFF";
+
+    // Save settings in current session
+    $_SESSION['notifications'] = $notifications;
+    $_SESSION['dark_mode'] = $dark_mode;
+
+    $message = "Settings saved successfully for this session!";
 }
+
 ?>
+
+
 
 <!DOCTYPE html>
 <html>
@@ -181,7 +198,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 </head>
 
-<body>
+<body class="<?php echo ($dark_mode == 'ON') ? 'dark-mode' : ''; ?>">
 
     <?php include "includes/sidebar.php"; ?>
 
@@ -214,10 +231,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <label>
 
                         <input
-                            type="checkbox"
-                            name="notifications"
-                            checked
-                        >
+    type="checkbox"
+    name="notifications"
+    <?php echo ($notifications == "ON") ? "checked" : ""; ?>
+>
 
                         Enable Email Notifications
 
@@ -238,12 +255,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                     <label>
 
+<<<<<<< HEAD
                         <input
                             type="checkbox"
                             id="darkMode"
                             name="dark_mode"
                         >
 
+=======
+                       <input
+    type="checkbox"
+    name="dark_mode"
+    <?php echo ($dark_mode == "ON") ? "checked" : ""; ?>
+>
+>>>>>>> e9670e5 (Prepare PHP project for Vercel deployment)
                         Enable Dark Mode
 
                     </label>
@@ -289,16 +314,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <script>
 
-        const darkMode = document.getElementById("darkMode");
+        
+const darkMode = document.getElementById("darkMode");
 
-        // Load saved setting
-        if (localStorage.getItem("darkMode") === "ON") {
+// Apply current setting
+darkMode.addEventListener("change", function() {
 
-            document.body.classList.add("dark-mode");
+    if (this.checked) {
+        document.body.classList.add("dark-mode");
+    } else {
+        document.body.classList.remove("dark-mode");
+    }
 
-            darkMode.checked = true;
+});
 
-        }
 
 
         // When checkbox is changed

@@ -1,4 +1,6 @@
+
 <?php
+
 require_once __DIR__ . "/../config/session.php";
 require_once __DIR__ . "/../config/db.php";
 
@@ -7,40 +9,40 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
-$user_id = (int)$_SESSION['user_id'];
+$user_id = (int) $_SESSION['user_id'];
 
+// Fetch completed and cancelled bookings
 $sql = "
     SELECT
-        b.booking_id,
-        b.user_id,
-        b.car_id,
-        b.pickup_date,
-        b.return_date,
-        b.total_days,
-        b.total_amount,
-        b.booking_status,
-        c.car_name,
-        c.brand,
-        c.model,
-        c.image
-    FROM bookings b
-    LEFT JOIN cars c
-        ON b.car_id = c.car_id
-    WHERE b.user_id = ?
-    ORDER BY b.booking_id DESC
+        bookings.*,
+        cars.car_name,
+        cars.brand,
+        cars.model,
+        cars.image
+    FROM bookings
+    INNER JOIN cars
+        ON bookings.car_id = cars.car_id
+    WHERE bookings.user_id = ?
+    AND (
+        bookings.return_date < CURDATE()
+        OR bookings.booking_status = 'Cancelled'
+    )
+    ORDER BY bookings.return_date DESC
 ";
 
 $stmt = mysqli_prepare($conn, $sql);
 
 if (!$stmt) {
-    die("Database Error: " . mysqli_error($conn));
+    die("Database query failed.");
 }
 
 mysqli_stmt_bind_param($stmt, "i", $user_id);
+
 mysqli_stmt_execute($stmt);
 
 $result = mysqli_stmt_get_result($stmt);
 
+// Handle car image paths
 function carImage($image)
 {
     $image = trim((string)$image);
@@ -69,6 +71,7 @@ function carImage($image)
 
     return "../images/" . $image;
 }
+
 ?>
 
 <!DOCTYPE html>
@@ -232,10 +235,7 @@ function carImage($image)
                         onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
                     >
 
-                    <div
-                        class="no-image"
-                        style="display:none;"
-                    >
+                    <div class="no-image" style="display:none;">
                         No Image
                     </div>
 
@@ -247,82 +247,45 @@ function carImage($image)
 
                 <?php } ?>
 
-
                 <div class="booking-info">
 
                     <h2>
-                        <?php
-                        echo htmlspecialchars(
-                            $booking['car_name'] ?? 'Car'
-                        );
-                        ?>
+                        <?php echo htmlspecialchars($booking['car_name'] ?? 'Car'); ?>
                     </h2>
 
                     <p>
                         <strong>Brand:</strong>
-                        <?php
-                        echo htmlspecialchars(
-                            $booking['brand'] ?? '-'
-                        );
-                        ?>
+                        <?php echo htmlspecialchars($booking['brand'] ?? '-'); ?>
                     </p>
 
                     <p>
                         <strong>Model:</strong>
-                        <?php
-                        echo htmlspecialchars(
-                            $booking['model'] ?? '-'
-                        );
-                        ?>
+                        <?php echo htmlspecialchars($booking['model'] ?? '-'); ?>
                     </p>
 
                     <p>
                         <strong>Pickup Date:</strong>
-                        <?php
-                        echo htmlspecialchars(
-                            $booking['pickup_date']
-                        );
-                        ?>
+                        <?php echo htmlspecialchars($booking['pickup_date']); ?>
                     </p>
 
                     <p>
                         <strong>Return Date:</strong>
-                        <?php
-                        echo htmlspecialchars(
-                            $booking['return_date']
-                        );
-                        ?>
+                        <?php echo htmlspecialchars($booking['return_date']); ?>
                     </p>
 
                     <p>
                         <strong>Total Days:</strong>
-                        <?php
-                        echo htmlspecialchars(
-                            $booking['total_days']
-                        );
-                        ?>
+                        <?php echo htmlspecialchars($booking['total_days']); ?>
                     </p>
 
                     <p>
                         <strong>Booking Amount:</strong>
-                        ₹<?php
-                        echo number_format(
-                            (float)$booking['total_amount'],
-                            2
-                        );
-                        ?>
+                        ₹<?php echo number_format((float)$booking['total_amount'], 2); ?>
                     </p>
 
                     <p class="status">
-
                         <strong>Status:</strong>
-
-                        <?php
-                        echo htmlspecialchars(
-                            $booking['booking_status']
-                        );
-                        ?>
-
+                        <?php echo htmlspecialchars($booking['booking_status']); ?>
                     </p>
 
                     <a
@@ -344,9 +307,7 @@ function carImage($image)
 
             <h2>No Booking History</h2>
 
-            <p>
-                No booking found for this account.
-            </p>
+            <p>No booking found for this account.</p>
 
             <a href="../cars.php" class="book-again">
                 🚘 Browse Cars

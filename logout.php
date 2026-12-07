@@ -1,12 +1,7 @@
+
 <?php
 
 require_once __DIR__ . "/config/session.php";
-
-/*
-|--------------------------------------------------------------------------
-| Logout
-|--------------------------------------------------------------------------
-*/
 
 // Make sure the session is active
 if (session_status() === PHP_SESSION_ACTIVE) {
@@ -14,7 +9,7 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     // Clear all session variables
     $_SESSION = [];
 
-    // Delete the session cookie
+    // Remove the session cookie
     if (ini_get("session.use_cookies")) {
 
         $params = session_get_cookie_params();
@@ -34,6 +29,8 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     session_destroy();
 }
 
-// Redirect to login page
+// Redirect to home page
 header("Location: index.php");
-exit;
+exit();
+
+?>
